@@ -1,0 +1,9 @@
+#!/bin/bash
+# Batocera user service: one-shot provisioner steps that need running services
+# (adds your PC as a Syncthing device). Disables itself when done.
+case "$1" in
+    start)
+        (sleep 20; bash /userdata/system/provision/bundle/provision.sh --late \
+            --source /userdata/system/provision/bundle >>/userdata/system/logs/provision.log 2>&1) &
+        ;;
+esac

@@ -1,0 +1,11 @@
+// Written by the Pi 5 provisioner.
+// Save states are emulator-version specific and break across machines: do not sync them.
+// Battery saves (.srm, .sav) and memory cards still sync.
+(?d)*.state
+(?d)*.state.*
+(?d)*.state?
+(?d)*.auto
+(?d)*.png
+// OS clutter
+(?d).DS_Store
+(?d)Thumbs.db

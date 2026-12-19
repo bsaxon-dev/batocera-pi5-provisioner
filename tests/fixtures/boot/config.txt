@@ -1,0 +1,9 @@
+# Trimmed copy of the Batocera v44 bcm2712 config.txt (test fixture)
+arm_64bit=1
+arm_boost=1
+kernel=boot/linux
+initramfs boot/initrd.lz4
+camera_auto_detect=1
+display_auto_detect=1
+dtoverlay=vc4-kms-v3d,cma-512
+max_framebuffers=2

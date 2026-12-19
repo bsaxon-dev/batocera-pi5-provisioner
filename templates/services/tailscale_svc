@@ -1,0 +1,74 @@
+#!/bin/bash
+# Batocera user service: Tailscale (installed by the Pi 5 provisioner).
+# Enable/disable: batocera-services enable|disable tailscale_svc
+# Files: /userdata/system/tailscale/{bin,state,authkey}  Log: /userdata/system/logs/tailscale.log
+
+DIR=/userdata/system/tailscale
+BIN="$DIR/bin"
+LOG=/userdata/system/logs/tailscale.log
+SOCK=/run/tailscale/tailscaled.sock
+HOSTNAME_TS="$(batocera-settings-get system.hostname 2>/dev/null || hostname)"
+
+say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >>"$LOG"; }
+
+wait_network() {
+    local i
+    for i in $(seq 1 60); do
+        ping -c1 -W2 pkgs.tailscale.com >/dev/null 2>&1 && return 0
+        sleep 2
+    done
+    return 1
+}
+
+install_bin() {
+    [ -x "$BIN/tailscaled" ] && [ -x "$BIN/tailscale" ] && return 0
+    wait_network || { say "no network; cannot download Tailscale"; return 1; }
+    local tgz tmp
+    tgz="$(curl -fsSL 'https://pkgs.tailscale.com/stable/?mode=json' | sed -n 's/.*"arm64": *"\([^"]*\)".*/\1/p' | head -n1)"
+    [ -n "$tgz" ] || { say "could not find the arm64 build on pkgs.tailscale.com"; return 1; }
+    tmp="$(mktemp -d)"
+    if curl -fsSL "https://pkgs.tailscale.com/stable/$tgz" -o "$tmp/ts.tgz" && tar -xzf "$tmp/ts.tgz" -C "$tmp"; then
+        mkdir -p "$BIN"
+        cp "$tmp"/tailscale_*/tailscale "$tmp"/tailscale_*/tailscaled "$BIN/" && chmod 755 "$BIN"/*
+        say "installed $tgz"
+    else
+        say "download of $tgz failed"
+    fi
+    rm -rf "$tmp"
+    [ -x "$BIN/tailscaled" ]
+}
+
+start() {
+    mkdir -p "$DIR" /run/tailscale /userdata/system/logs
+    install_bin || return 1
+    local tun=""
+    if [ ! -c /dev/net/tun ]; then
+        modprobe tun 2>/dev/null
+        [ -c /dev/net/tun ] || { tun="--tun=userspace-networking"; say "no /dev/net/tun; using userspace networking"; }
+    fi
+    # shellcheck disable=SC2086
+    "$BIN/tailscaled" --state="$DIR/tailscaled.state" --statedir="$DIR" --socket="$SOCK" $tun >>"$LOG" 2>&1 &
+    sleep 3
+    if [ -s "$DIR/authkey" ]; then
+        if "$BIN/tailscale" --socket="$SOCK" up --authkey="$(cat "$DIR/authkey")" --hostname="$HOSTNAME_TS" >>"$LOG" 2>&1; then
+            rm -f "$DIR/authkey"
+            say "joined the tailnet as $HOSTNAME_TS; auth key deleted"
+        else
+            say "tailscale up with the auth key failed (expired key?); see above"
+        fi
+    else
+        "$BIN/tailscale" --socket="$SOCK" up --hostname="$HOSTNAME_TS" --timeout=10s >>"$LOG" 2>&1 \
+            || say "not logged in yet: open the login URL above, or run: $BIN/tailscale --socket=$SOCK up"
+    fi
+}
+
+stop() {
+    "$BIN/tailscale" --socket="$SOCK" down >/dev/null 2>&1
+    pkill -f "$BIN/tailscaled" 2>/dev/null
+}
+
+case "$1" in
+    start) start & ;;
+    stop) stop ;;
+    status) "$BIN/tailscale" --socket="$SOCK" status ;;
+esac

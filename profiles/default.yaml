@@ -1,0 +1,48 @@
+# Default profile: the recommended answers agreed in the spec (18 Dec 2026).
+# Copy it to profile.yaml and edit, or run the wizard, which starts from these values.
+# Secrets (Wi-Fi passphrase, passwords, Tailscale key) are never stored here.
+hostname: pi5-arcade
+display:
+  lock_1080p60: true
+  force_hdmi: true
+  disable_splash: true
+  fan_curve: stock          # stock | quiet | cool
+  audio_device: auto
+  cec_standby: true
+moonlight:
+  enabled: false
+  host: ''
+  mode: native              # native | ports | both
+  codec: hevc               # hevc | h264
+  bitrate_mbps: 20
+  fps: 60
+  app: Desktop
+  autostart: false
+  pair_during_ssh: true
+systems:                    # Genesis / Mega Drive + Mega CD are always on and not listed
+  core: [nes, snes, gb, gba, psx, n64, dreamcast, psp, fbneo]
+  optional: [sega32x, pcengine]   # GameCube/Wii stays off by default
+  hidden: [ps2]
+syncthing:
+  enabled: false
+  host_device_id: ''
+  host_device_name: host-pc
+network:
+  wifi: false
+  wifi_ssid: ''
+  tailscale: false
+  mounts: []
+  # mounts:
+  #   - {kind: smb, remote: //nas/roms, mountpoint: /userdata/roms/nas, username: arcade, options: ''}
+  #   - {kind: nfs, remote: 'nas:/volume1/bios', mountpoint: /userdata/bios, username: '', options: ''}
+qol:
+  bluetooth: true
+  retroachievements: false
+  retroachievements_user: ''
+  shaderset: none
+access:
+  ssh_host: ''              # empty = <hostname>.local
+  install_ssh_key: true
+  ssh_pubkey_path: ''
+  final_ssh: keep           # keep | password | disable
+  final_ssh_on_first_boot: false

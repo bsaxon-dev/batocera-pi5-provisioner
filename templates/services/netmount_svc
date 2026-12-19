@@ -1,0 +1,59 @@
+#!/bin/bash
+# Batocera user service: SMB/NFS network mounts (installed by the Pi 5 provisioner).
+# Mounts listed in /userdata/system/provision/mounts.conf:  kind|remote|mountpoint|options|credfile
+# Waits up to 90 s for each server, then asks EmulationStation to reload its game lists.
+
+CONF=/userdata/system/provision/mounts.conf
+LOG=/userdata/system/logs/netmount.log
+
+say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >>"$LOG"; }
+
+server_of() {
+    case "$1" in
+        //*) echo "$1" | cut -d/ -f3 ;;
+        *) echo "${1%%:*}" ;;
+    esac
+}
+
+wait_for() {
+    local i
+    for i in $(seq 1 45); do
+        ping -c1 -W2 "$1" >/dev/null 2>&1 && return 0
+        sleep 2
+    done
+    return 1
+}
+
+start() {
+    [ -f "$CONF" ] || exit 0
+    local mounted=0
+    while IFS='|' read -r kind remote mp opts cred; do
+        case "$kind" in smb|nfs) ;; *) continue ;; esac
+        mountpoint -q "$mp" && { say "$mp already mounted"; continue; }
+        mkdir -p "$mp"
+        if ! wait_for "$(server_of "$remote")"; then
+            say "server for $remote not reachable after 90 s; skipping"
+            continue
+        fi
+        if [ "$kind" = smb ]; then
+            o="credentials=$cred,vers=3.0,iocharset=utf8,uid=0,gid=0,file_mode=0777,dir_mode=0777"
+            mount -t cifs "$remote" "$mp" -o "$o${opts:+,$opts}" >>"$LOG" 2>&1
+        else
+            mount -t nfs "$remote" "$mp" -o "nolock,soft,timeo=50${opts:+,$opts}" >>"$LOG" 2>&1
+        fi && { say "mounted $remote on $mp"; mounted=1; } || say "mount of $remote failed"
+    done <"$CONF"
+    # ES may have scanned before the share appeared (unverified API; harmless if absent)
+    [ "$mounted" = 1 ] && curl -fs -m 5 http://127.0.0.1:1234/reloadgames >/dev/null 2>&1
+}
+
+stop() {
+    [ -f "$CONF" ] || exit 0
+    while IFS='|' read -r kind remote mp opts cred; do
+        case "$kind" in smb|nfs) mountpoint -q "$mp" && umount -l "$mp" && say "unmounted $mp" ;; esac
+    done <"$CONF"
+}
+
+case "$1" in
+    start) start & ;;
+    stop) stop ;;
+esac

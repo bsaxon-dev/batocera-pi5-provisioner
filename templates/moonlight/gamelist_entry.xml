@@ -1,0 +1,6 @@
+	<game>
+		<path>./Moonlight.sh</path>
+		<name>Moonlight (PC streaming)</name>
+		<desc>Streams games from your PC with Moonlight at 1080p. Press HOTKEY+START to return.</desc>
+		<genre>Streaming</genre>
+	</game>
